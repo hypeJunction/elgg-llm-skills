@@ -245,6 +245,10 @@ All migration reference docs live under `skills/elgg-migrate/references/`:
 | `git-hygiene.md` | Branching and commit conventions for migration work |
 | `testing/` and `ci/` | E2E, unit testing, and CI integration guides |
 
+## Knowing when Elgg has moved on
+
+`versions.json` records the latest release of each supported Elgg line and the date it was checked. `bin/check-elgg-releases.sh` queries the `Elgg/Elgg` tags (via `gh api`, falling back to the public GitHub API with `curl`), compares them and prints newer releases per line. Exit codes: `0` up to date (a new patch only prints a note), `1` a new minor or major exists that `versions.json` does not record, `2` GitHub could not be queried. The weekly workflow `.github/workflows/elgg-release-check.yml` runs it; a red run means the skills need a review (add notes like `skills/elgg-migrate/references/minor-notes-7.1-7.2.md`, then update `versions.json`).
+
 ## Contributing
 
 ### Adding a New Rule
