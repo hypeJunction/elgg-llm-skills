@@ -249,6 +249,7 @@ final class PostMigrationVerifier
         }
 
         if ($major >= 5) {
+            $violations = array_merge($violations, $this->checkPrivateSettingMethods($pluginPath));       // FC-4x5x-09
             $violations = array_merge($violations, $this->check5xServiceRemovals($pluginPath));           // FC-4x5x-04 / FC-4x5x-05
             $violations = array_merge($violations, $this->check5xMenuJsApi($pluginPath));                 // FC-4x5x-06
             $violations = array_merge($violations, $this->check5xSubtypeAssignment($pluginPath));         // FC-4x5x-07
@@ -1188,6 +1189,43 @@ final class PostMigrationVerifier
             }
         }
         return $violations;
+    }
+
+    /**
+     * FC-4x5x-09: the entity private-settings API. `getPrivateSetting()`,
+     * `setPrivateSetting()`, `removePrivateSetting()`, `getAllPrivateSettings()` and
+     * `removeAllPrivateSettings()` exist on ElggEntity in 4.3 and are gone in 5.x
+     * (checked in elgg/elgg 4.3.10, 5.1.12 and 7.0.0: private settings became
+     * metadata). Being methods, they are invisible to the removed-functions data,
+     * and the call is a fatal only when the code path runs.
+     *
+     * `$this->...` inside a class that declares the method itself is the plugin's
+     * own method and is not reported.
+     *
+     * @return array<Violation>
+     */
+    private function checkPrivateSettingMethods(string $pluginPath): array
+    {
+        $violations = $this->regexScan(
+            $pluginPath,
+            ['php'],
+            '/->\s*(?:get|set|remove)PrivateSetting\s*\(|->\s*(?:getAll|removeAll)PrivateSettings\s*\(/',
+            'error',
+            'Entity private settings were removed in Elgg 5.x (merged into metadata) — use $entity->name / $entity->setMetadata() / $entity->deleteMetadata(); for plugin entities use getSetting()/setSetting().',
+            'removed-method',
+        );
+        $declares = [];
+        return array_values(array_filter($violations, function (Violation $v) use ($pluginPath, &$declares) {
+            if (!preg_match('/\$this\s*->\s*(\w+PrivateSettings?)\s*\(/', $v->code, $m)) {
+                return true;
+            }
+            $key = $v->file . ':' . $m[1];
+            $declares[$key] ??= (bool) preg_match(
+                '/function\s+' . preg_quote($m[1], '/') . '\s*\(/',
+                (string) @file_get_contents(rtrim($pluginPath, '/') . '/' . $v->file),
+            );
+            return !$declares[$key];
+        }));
     }
 
     /**

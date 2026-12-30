@@ -762,6 +762,14 @@ HAVING MAX(CASE WHEN m.name='is_completed' THEN m.value END) IN ('0') OR
 - **Test-to-write:** unit — assert the source contains no cross-table OR and that a miss is cached.
 - **gate:** NO (perf) · **Sources:** bodyology 2026-07-10 (hypeseo 7.0.6, bd elgg-migrate-xhigk)
 
+### FC-4x5x-09 — Entity private-settings methods removed (5.x)
+- **Signature:** `Call to undefined method ElggUser::getPrivateSetting()` (any entity class), only when the code path runs.
+- **Verified in core:** the five methods exist on `ElggEntity` in 4.3.10 and are absent in 5.1.12 and 7.0.0.
+- **Detection (regex):** `->(get|set|remove)PrivateSetting(` / `->(getAll|removeAll)PrivateSettings(`.
+- **Fix:** metadata (`$entity->name`, `setMetadata()`, `deleteMetadata()`); plugin entities use `getSetting()`/`setSetting()`.
+- **gate:** checkPrivateSettingMethods (error from 5.x) · **Sources:** bodyology 2026-12-30: hypefilestore 7.x returned
+  HTTP 500 on the home page of a clean Elgg 7.2 install; static gates had passed it.
+
 ### FC-ALL-17 — A plugin ACTIVE on the source is INACTIVE on the migrated site (silent feature loss)
 - **THE FIRST CHECK when any feature is reported missing.** Run
   `elgg-site-upgrade/bin/verify-plugin-composition.sh --source-tsv <prod-active.tsv> --target-db <db>`

@@ -45,8 +45,19 @@ final class PostMigrationVerifierTierScopeTest extends TestCase
         );
     }
 
+    public function testPrivateSettingMethodsAreValidOn4xAndRemovedFrom5x(): void
+    {
+        $files = ['lib/a.php' => "<?php\n\$t = \$entity->getPrivateSetting('icontime');\n\$entity->setPrivateSetting('icontime', time());\n"];
+        $this->assertSame([], $this->removedMethodFiles($files, '4.x'));
+        $this->assertSame(['lib/a.php'], $this->removedMethodFiles($files, '5.x'));
+        $this->assertSame(['lib/a.php'], $this->removedMethodFiles($files, '7.x'));
+
+        $own = "<?php\nclass Store {\n\tpublic function getPrivateSetting(\$n) {\n\t\treturn 1;\n\t}\n\tpublic function x() {\n\t\treturn \$this->getPrivateSetting('a');\n\t}\n}\n";
+        $this->assertSame([], $this->removedMethodFiles(['classes/Store.php' => $own], '7.x'));
+    }
+
     /** @return array<int, string> files reported for the removed ElggFile::detectMimeType() */
-    private function removedMethodFiles(array $files): array
+    private function removedMethodFiles(array $files, string $target = '7.x'): array
     {
         $dir = sys_get_temp_dir() . '/elgg-migrate-tierscope-' . bin2hex(random_bytes(6));
         foreach ($files as $rel => $code) {
@@ -55,7 +66,7 @@ final class PostMigrationVerifierTierScopeTest extends TestCase
         }
         try {
             $hits = array_filter(
-                (new PostMigrationVerifier())->verify($dir, '7.x')->violations,
+                (new PostMigrationVerifier())->verify($dir, $target)->violations,
                 fn($v) => $v->category === 'removed-method',
             );
             $out = array_values(array_unique(array_map(fn($v) => $v->file, $hits)));
