@@ -52,6 +52,21 @@ final class ConfigGlobalRemovalTest extends TestCase
         }
     }
 
+    public function testUnsetOfVarsConfigIsNotRewritten(): void
+    {
+        $workDir = $this->makeWorkDir('config-global-removal');
+
+        try {
+            file_put_contents($workDir . '/unset.php', "<?php\n\$vars = [];\nunset(\$vars['config']);\n");
+            $this->rule->apply($workDir);
+            $code = file_get_contents($workDir . '/unset.php');
+            $this->assertStringContainsString("unset(\$vars['config']);", $code);
+            $this->assertStringNotContainsString('FIXME', $code);
+        } finally {
+            $this->removeDir($workDir);
+        }
+    }
+
     public function testAnalyzeThenApplyLeavesNoFindings(): void
     {
         $workDir = $this->makeWorkDir('config-global-removal');

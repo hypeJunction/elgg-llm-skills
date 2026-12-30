@@ -233,6 +233,15 @@ final class ConfigGlobalRemoval implements MigrationRule
 
             public function __construct(private array &$warnings) {}
 
+            public function enterNode(Node $node): int|Node|null
+            {
+                // unset($vars['config']) is already valid; rewriting it to a call is a fatal error
+                if ($node instanceof Node\Stmt\Unset_) {
+                    return NodeTraverser::DONT_TRAVERSE_CHILDREN;
+                }
+                return null;
+            }
+
             public function leaveNode(Node $node): int|Node|null
             {
                 // Remove `global $CONFIG` statements
