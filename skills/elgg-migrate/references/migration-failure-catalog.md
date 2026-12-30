@@ -351,12 +351,19 @@ Two data files feed the automated gates and are kept in lock-step with this cata
 - **Test-to-write:** unit — `elgg_new_entity(` flags at `7.x`; integration — object create returns 200.
 - **gate:** partial (`elgg_new_entity` YES) · **Sources:** cerebrum feedback_elgg7_core_breaks, `removed-functions.json`
 
-### FC-6x7x-03 — Menu `register` value is an array, not `->add()`
-- **Detection (regex):** `$return->add(` / `$menu->add(` inside a `register`/menu handler returning
-  a value.
-- **Fix:** `$return[] = \ElggMenuItem::factory([...]); return $return;`.
+### FC-6x7x-03 — `->add()` on a menu `register` value (advisory, not a 7.x break)
+- **Correction 2026-12-30:** this entry used to say the register value "is a plain array in 7.x".
+  That is false. Checked against elgg/elgg 7.0.0 `Elgg\Menu\Service::getUnpreparedMenu()`: core
+  builds a `\Elgg\Menu\MenuItems` collection and passes it to every `register, menu:*` handler,
+  exactly as in 4.x-6.x. `$return->add(...)` is valid 7.x code.
+- **What actually fatals:** a handler that returns a plain array (legacy style) turns the value
+  into an array for every handler that runs after it; `->add()` on that array is the fatal.
+- **Detection (regex):** `$return->add(` / `$menu->add(` in a menu handler — reported as a
+  WARNING. It does not fail the static gate.
+- **Robust form:** `$return[] = \ElggMenuItem::factory([...]); return $return;` (works on both).
 - **Test-to-write:** integration — the menu renders its custom item on 7.x.
-- **gate:** NO · **Sources:** cerebrum feedback_elgg7_core_breaks
+- **gate:** warning only · **Sources:** cerebrum feedback_elgg7_core_breaks (unverified claim),
+  corrected from core source during the bodyology 7.2 work
 
 ### FC-6x7x-04 — 7.x global function removals
 - **Detection (symbol):** `elgg_is_admin_user(`, `elgg_get_logged_in_user(`,

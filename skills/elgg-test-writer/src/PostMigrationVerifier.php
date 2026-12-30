@@ -1426,8 +1426,12 @@ final class PostMigrationVerifier
 
     /**
      * FC-6x7x-03: `$return->add(\ElggMenuItem::factory(...))` in a register/menu
-     * handler. In 7.x the menu register value is a plain array, not a MenuItems
-     * collection — push with `$return[] = \ElggMenuItem::factory([...]); return $return;`.
+     * handler. ADVISORY ONLY. Verified against elgg/elgg 7.0.0
+     * (Elgg\Menu\Service::getUnpreparedMenu): core still passes a
+     * \Elgg\Menu\MenuItems collection, so `->add()` is valid 7.x code. A handler
+     * only receives a plain array when an EARLIER handler on the same menu returned
+     * one. `$return[] = ...; return $return;` works for both and is the robust form,
+     * which is why this stays a warning rather than an error.
      *
      * @return array<Violation>
      */
@@ -1437,8 +1441,8 @@ final class PostMigrationVerifier
             $pluginPath,
             ['php'],
             '/\$\w+->add\s*\(\s*\\\\?ElggMenuItem::factory/',
-            'error',
-            'Menu register value is a plain array in 7.x, not a collection — use $return[] = \\ElggMenuItem::factory([...]); return $return; instead of $return->add(...).',
+            'warning',
+            '$return->add(...) is valid on 7.x (the register value is a MenuItems collection) but fatals if an earlier handler returned a plain array — $return[] = \\ElggMenuItem::factory([...]); return $return; works in both cases.',
             'menu-add-value',
         );
     }
