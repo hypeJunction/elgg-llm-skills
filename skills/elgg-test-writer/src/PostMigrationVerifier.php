@@ -987,7 +987,7 @@ final class PostMigrationVerifier
      */
     private function checkDetectMimeTypeInstance(string $pluginPath): array
     {
-        return $this->regexScan(
+        $violations = $this->regexScan(
             $pluginPath,
             ['php'],
             '/->\s*detectMimeType\s*\(/',
@@ -995,6 +995,22 @@ final class PostMigrationVerifier
             'ElggFile::detectMimeType() was removed in Elgg 4.x — use mime_content_type($path) guarded by is_file($path) (NOT file_exists, which is true for dirs); save the entity before writing bytes.',
             'removed-method',
         );
+
+        // `$this->detectMimeType()` inside a class that declares its own
+        // detectMimeType() calls the plugin's method, not the removed core one.
+        // Any other receiver (`$file->`, or `$this->` without a local declaration,
+        // i.e. inherited from ElggFile) is still reported.
+        $declares = [];
+        return array_values(array_filter($violations, function (Violation $v) use ($pluginPath, &$declares) {
+            if (!preg_match('/\$this\s*->\s*detectMimeType\s*\(/', $v->code)) {
+                return true;
+            }
+            $declares[$v->file] ??= (bool) preg_match(
+                '/function\s+detectMimeType\s*\(/',
+                (string) @file_get_contents(rtrim($pluginPath, '/') . '/' . $v->file),
+            );
+            return !$declares[$v->file];
+        }));
     }
 
     /**

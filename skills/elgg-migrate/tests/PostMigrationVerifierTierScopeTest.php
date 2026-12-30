@@ -31,6 +31,41 @@ final class PostMigrationVerifierTierScopeTest extends TestCase
         }
     }
 
+    public function testOwnDetectMimeTypeMethodIsNotTheRemovedCoreOne(): void
+    {
+        $own = "<?php\nnamespace Demo;\nclass Upload {\n\tpublic function detectMimeType() {\n\t\treturn 'x';\n\t}\n"
+            . "\tpublic function type() {\n\t\treturn \$this->detectMimeType();\n\t}\n}\n";
+        $inherited = "<?php\nnamespace Demo;\nclass Doc extends \\ElggFile {\n\tpublic function type() {\n\t\treturn \$this->detectMimeType();\n\t}\n}\n";
+        $other = "<?php\n\$mime = \$file->detectMimeType();\n";
+
+        $this->assertSame([], $this->removedMethodFiles(['classes/Demo/Upload.php' => $own]));
+        $this->assertSame(
+            ['classes/Demo/Doc.php', 'lib/other.php'],
+            $this->removedMethodFiles(['classes/Demo/Doc.php' => $inherited, 'lib/other.php' => $other]),
+        );
+    }
+
+    /** @return array<int, string> files reported for the removed ElggFile::detectMimeType() */
+    private function removedMethodFiles(array $files): array
+    {
+        $dir = sys_get_temp_dir() . '/elgg-migrate-tierscope-' . bin2hex(random_bytes(6));
+        foreach ($files as $rel => $code) {
+            @mkdir(dirname("$dir/$rel"), 0777, true);
+            file_put_contents("$dir/$rel", $code);
+        }
+        try {
+            $hits = array_filter(
+                (new PostMigrationVerifier())->verify($dir, '7.x')->violations,
+                fn($v) => $v->category === 'removed-method',
+            );
+            $out = array_values(array_unique(array_map(fn($v) => $v->file, $hits)));
+            sort($out);
+            return $out;
+        } finally {
+            exec('rm -rf ' . escapeshellarg($dir));
+        }
+    }
+
     /** @return array<int, \ElggMigrate\Violation> */
     private function legacySignatureViolations(string $target): array
     {
