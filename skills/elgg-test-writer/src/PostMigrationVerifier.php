@@ -228,7 +228,6 @@ final class PostMigrationVerifier
         // Version-agnostic (apply at every target).
         $violations = array_merge($violations, $this->checkComposerVersionField($pluginPath));            // composer 'version' shadows git tag
         $violations = array_merge($violations, $this->checkDocblockTerminator($pluginPath));              // doubled '*/' docblock close
-        $violations = array_merge($violations, $this->checkLegacyHandlerSignature($pluginPath));          // FC-3x4x-12 / FC-ALL-04
         $violations = array_merge($violations, $this->checkRouteRewriteTiming($pluginPath));              // FC-ALL-05
         $violations = array_merge($violations, $this->checkElggPluginSideEffects($pluginPath));           // FC-ALL-06
         $violations = array_merge($violations, $this->checkLibFunctionsAutoload($pluginPath));            // FC-ALL-07
@@ -240,6 +239,9 @@ final class PostMigrationVerifier
         }
 
         if ($major >= 4) {
+            // Multi-argument handlers are the correct form on 3.x; they only break
+            // from 4.x, so a 3.x target must not be flagged for them.
+            $violations = array_merge($violations, $this->checkLegacyHandlerSignature($pluginPath));      // FC-3x4x-12 / FC-ALL-04
             $violations = array_merge($violations, $this->checkCamelCasePluginIds($pluginPath));          // FC-3x4x-10
             $violations = array_merge($violations, $this->checkDetectMimeTypeInstance($pluginPath));      // FC-3x4x-04
             $violations = array_merge($violations, $this->checkInstallSqlNotAutoRun($pluginPath));        // FC-3x4x-13
@@ -1184,7 +1186,10 @@ final class PostMigrationVerifier
     private function check5xServiceRemovals(string $pluginPath): array
     {
         $checks = [
-            ['/(?:->|::)setLoggedInUser\s*\(|(?:->|::)removeLoggedInUser\s*\(/',
+            // The lookbehinds exempt the migrated form itself
+            // (`->session_manager->setLoggedInUser(`). Without them the rule flags
+            // every correctly migrated callsite and can never go green.
+            ['/(?<!session_manager)(?<!sessionManager)(?:->|::)(?:set|remove)LoggedInUser\s*\(/',
              'ElggSession::setLoggedInUser()/removeLoggedInUser() moved to session_manager in 5.x — use _elgg_services()->session_manager->setLoggedInUser($user).'],
             ['/\bPluginHooksService\b/',
              'PluginHooksService was removed in 5.x — hooks merged into the events service; drop $hooks from DI/constructors.'],

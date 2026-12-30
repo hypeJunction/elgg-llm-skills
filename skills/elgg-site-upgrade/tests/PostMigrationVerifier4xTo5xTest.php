@@ -191,6 +191,44 @@ final class PostMigrationVerifier4xTo5xTest extends TestCase
 
     // --- Helpers (mirrors PostMigrationVerifierTest) -------------------------
 
+    // --- FC-4x5x-04 — ElggSession::setLoggedInUser() moved to session_manager --
+
+    public function testFlagsSessionLoginOn5xTarget(): void
+    {
+        $dir = $this->makePluginDir([
+            'lib/login.php' => "<?php\nelgg_get_session()->setLoggedInUser(\$user);\n\\elgg_get_session()->removeLoggedInUser();\n",
+        ]);
+        try {
+            $moved = array_filter(
+                $this->verifier->verify($dir, '5.x')->violations,
+                fn($v) => str_contains($v->message, 'moved to session_manager'),
+            );
+            $this->assertCount(2, $moved, 'both the set and the remove callsite must be flagged');
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
+    public function testMigratedSessionManagerCallsNotFlagged(): void
+    {
+        // Regression: the rule used to match the replacement it recommends, so a
+        // correctly migrated plugin reported one violation per callsite forever.
+        $dir = $this->makePluginDir([
+            'lib/login.php' => "<?php\n_elgg_services()->session_manager->setLoggedInUser(\$user);\n"
+                . "\\_elgg_services()->session_manager->removeLoggedInUser();\n"
+                . "\$this->sessionManager->setLoggedInUser(\$user);\n",
+        ]);
+        try {
+            $moved = array_filter(
+                $this->verifier->verify($dir, '5.x')->violations,
+                fn($v) => str_contains($v->message, 'moved to session_manager'),
+            );
+            $this->assertSame([], array_values($moved));
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
     private function makePluginDir(array $files): string
     {
         $dir = sys_get_temp_dir() . '/elgg-migrate-4x5x-' . uniqid();
