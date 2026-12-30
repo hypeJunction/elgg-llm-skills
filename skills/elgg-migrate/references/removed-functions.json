@@ -39,6 +39,7 @@
     "elgg_get_file_simple_type": "ElggFile::getSimpleType() / MimeTypeService",
     "elgg_get_group_tool_options": "$group->getTools()",
     "elgg_get_registered_tag_metadata_names": "tag-metadata registration API removed",
+    "elgg_get_upgrade_files": "removed with the legacy file-based plugin upgrades (deprecated-3.0.php in 3.3, absent in 4.3) — ship an Elgg\\Upgrade\\Batch class registered under 'upgrades' in elgg-plugin.php; drop any 'upgrade','system' handler that includes upgrade scripts",
     "elgg_group_gatekeeper": "elgg_group_gatekeeper() removed — use elgg_entity_gatekeeper() / group access checks",
     "elgg_instanceof": "$e instanceof \\ElggObject && $e->getSubtype() === $subtype",
     "elgg_is_admin_user": "(elgg_get_entity($guid) instanceof \\ElggUser && elgg_get_entity($guid)->isAdmin())",
